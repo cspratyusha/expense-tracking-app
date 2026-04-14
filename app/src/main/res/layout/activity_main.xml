@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Add Expense"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/inputAmount"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Amount" />
+
+        <AutoCompleteTextView
+            android:id="@+id/inputCategory"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Category" />
+
+        <EditText
+            android:id="@+id/inputService"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Service name (e.g., Swiggy)" />
+
+        <EditText
+            android:id="@+id/inputNotes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Notes (optional)" />
+
+        <Button
+            android:id="@+id/buttonUploadBill"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Upload Bill (Image/PDF)" />
+
+        <Button
+            android:id="@+id/buttonAddExpense"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Save Expense" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="12dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Budget and Limits"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/inputBudget"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Monthly budget" />
+
+        <Button
+            android:id="@+id/buttonSaveBudget"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Save Budget" />
+
+        <EditText
+            android:id="@+id/inputCategoryLimitName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Category name" />
+
+        <EditText
+            android:id="@+id/inputCategoryLimitAmount"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Category monthly limit" />
+
+        <Button
+            android:id="@+id/buttonSaveCategoryLimit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Save Category Limit" />
+
+        <EditText
+            android:id="@+id/inputFrequencyService"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Frequency service (e.g., Swiggy)" />
+
+        <EditText
+            android:id="@+id/inputFrequencyMax"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Max orders per week" />
+
+        <Button
+            android:id="@+id/buttonSaveFrequencyLimit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Save Frequency Limit" />
+
+        <EditText
+            android:id="@+id/inputSavingsGoal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Monthly savings target" />
+
+        <Button
+            android:id="@+id/buttonSaveSavingsGoal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Save Savings Goal" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="12dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Smart Decision Assistant"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/inputSmartAmount"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Can I spend amount?" />
+
+        <EditText
+            android:id="@+id/inputSmartCategory"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Category" />
+
+        <Button
+            android:id="@+id/buttonSmartCheck"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Check Affordability" />
+
+        <TextView
+            android:id="@+id/textSmartResult"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="4dp"
+            android:text="Result shown here" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="12dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Monthly Report"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/textMonthlySummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="6dp"
+            android:text="Summary loading..." />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recyclerExpenses"
+            android:layout_width="match_parent"
+            android:layout_height="280dp"
+            android:paddingTop="8dp" />
+    </LinearLayout>
+
+</ScrollView>

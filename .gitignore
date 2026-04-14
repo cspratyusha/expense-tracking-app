@@ -1,0 +1,16 @@
+# Android
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# Gradle
+*.iml
+
+# APK/AAB
+*.apk
+*.aab
