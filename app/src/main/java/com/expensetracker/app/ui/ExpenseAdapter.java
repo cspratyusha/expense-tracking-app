@@ -13,6 +13,7 @@ import com.expensetracker.app.model.Expense;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class ExpenseAdapter extends RecyclerView.Adapter<ExpenseAdapter.ExpenseViewHolder> {
     private final List<Expense> expenses = new ArrayList<>();
@@ -33,7 +34,7 @@ public class ExpenseAdapter extends RecyclerView.Adapter<ExpenseAdapter.ExpenseV
     @Override
     public void onBindViewHolder(@NonNull ExpenseViewHolder holder, int position) {
         Expense expense = expenses.get(position);
-        holder.title.setText(expense.category + " - " + expense.amount);
+        holder.title.setText(expense.category + " - " + String.format(Locale.US, "%.2f", expense.amount));
         holder.subtitle.setText(expense.dateIso + " | " + (expense.serviceName == null ? "-" : expense.serviceName));
     }
 

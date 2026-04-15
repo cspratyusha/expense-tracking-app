@@ -1,7 +1,11 @@
 package com.expensetracker.app;
 
+import android.Manifest;
+import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.Button;
@@ -12,24 +16,43 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.expensetracker.app.data.AppDatabase;
 import com.expensetracker.app.data.ExpenseRepository;
 import com.expensetracker.app.model.Expense;
+import com.expensetracker.app.service.AuthManager;
+import com.expensetracker.app.service.BackendSyncService;
+import com.expensetracker.app.service.NotificationHelper;
 import com.expensetracker.app.service.OcrParser;
 import com.expensetracker.app.ui.ExpenseAdapter;
+import com.github.mikephil.charting.charts.BarChart;
+import com.github.mikephil.charting.charts.PieChart;
+import com.github.mikephil.charting.components.Legend;
+import com.github.mikephil.charting.components.XAxis;
+import com.github.mikephil.charting.data.BarData;
+import com.github.mikephil.charting.data.BarDataSet;
+import com.github.mikephil.charting.data.BarEntry;
+import com.github.mikephil.charting.data.PieData;
+import com.github.mikephil.charting.data.PieDataSet;
+import com.github.mikephil.charting.data.PieEntry;
+import com.github.mikephil.charting.formatter.IndexAxisValueFormatter;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
+    private static final String TAG = "MainActivity";
     private final ExecutorService dbExecutor = Executors.newSingleThreadExecutor();
     private ExpenseRepository repository;
     private ExpenseAdapter adapter;
@@ -50,24 +73,51 @@ public class MainActivity extends AppCompatActivity {
     private EditText smartCategoryInput;
     private TextView monthlySummary;
     private TextView smartResult;
+    private PieChart categoryPieChart;
+    private BarChart trendBarChart;
 
     private final ActivityResultLauncher<String> filePickerLauncher =
             registerForActivityResult(new ActivityResultContracts.GetContent(), this::onFilePicked);
+    private final ActivityResultLauncher<String> notificationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (!granted) {
+                    showToast("Notifications are off. Budget alerts will stay in-app.");
+                }
+            });
+    private final ActivityResultLauncher<String[]> corePermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
+                // No-op. App continues with file picker if denied.
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
+        try {
+            super.onCreate(savedInstanceState);
+            if (!AuthManager.isLoggedIn(this)) {
+                startActivity(new Intent(this, LoginActivity.class));
+                finish();
+                return;
+            }
+            setContentView(R.layout.activity_main);
 
-        repository = new ExpenseRepository(AppDatabase.getInstance(this).expenseDao());
-        adapter = new ExpenseAdapter();
-        ocrParser = new OcrParser();
+            repository = new ExpenseRepository(AppDatabase.getInstance(this).expenseDao());
+            adapter = new ExpenseAdapter();
+            ocrParser = new OcrParser();
 
-        bindViews();
-        setupCategoryDropdown();
-        setupRecycler();
-        setupActions();
-        refreshDashboard();
+            bindViews();
+            setupCategoryDropdown();
+            setupRecycler();
+            setupActions();
+            setupCharts();
+            NotificationHelper.ensureChannel(this);
+            requestNotificationPermissionIfNeeded();
+            requestCorePermissionsIfNeeded();
+            refreshDashboard();
+        } catch (Exception e) {
+            Log.e(TAG, "Startup crash intercepted", e);
+            Toast.makeText(this, "Startup failed. Please reopen app.", Toast.LENGTH_LONG).show();
+            finish();
+        }
     }
 
     private void bindViews() {
@@ -85,6 +135,8 @@ public class MainActivity extends AppCompatActivity {
         smartCategoryInput = findViewById(R.id.inputSmartCategory);
         monthlySummary = findViewById(R.id.textMonthlySummary);
         smartResult = findViewById(R.id.textSmartResult);
+        categoryPieChart = findViewById(R.id.categoryPieChart);
+        trendBarChart = findViewById(R.id.trendBarChart);
     }
 
     private void setupCategoryDropdown() {
@@ -96,6 +148,23 @@ public class MainActivity extends AppCompatActivity {
         RecyclerView recyclerView = findViewById(R.id.recyclerExpenses);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         recyclerView.setAdapter(adapter);
+    }
+
+    private void setupCharts() {
+        categoryPieChart.setUsePercentValues(false);
+        categoryPieChart.getDescription().setEnabled(false);
+        categoryPieChart.setHoleRadius(55f);
+        categoryPieChart.setTransparentCircleRadius(58f);
+        categoryPieChart.setCenterText("Categories");
+        categoryPieChart.getLegend().setOrientation(Legend.LegendOrientation.VERTICAL);
+        categoryPieChart.getLegend().setVerticalAlignment(Legend.LegendVerticalAlignment.CENTER);
+
+        trendBarChart.getDescription().setEnabled(false);
+        trendBarChart.setFitBars(true);
+        trendBarChart.getAxisRight().setEnabled(false);
+        trendBarChart.getXAxis().setPosition(XAxis.XAxisPosition.BOTTOM);
+        trendBarChart.getXAxis().setGranularity(1f);
+        trendBarChart.getXAxis().setDrawGridLines(false);
     }
 
     private void setupActions() {
@@ -123,9 +192,14 @@ public class MainActivity extends AppCompatActivity {
             showToast("Amount and category are required.");
             return;
         }
+        Double parsedAmount = parseDoubleSafe(amountValue);
+        if (parsedAmount == null) {
+            showToast("Enter a valid amount.");
+            return;
+        }
 
         Expense expense = new Expense();
-        expense.amount = Double.parseDouble(amountValue);
+        expense.amount = parsedAmount;
         expense.category = categoryValue;
         expense.dateIso = LocalDate.now().toString();
         expense.notes = notesInput.getText().toString().trim();
@@ -134,6 +208,7 @@ public class MainActivity extends AppCompatActivity {
 
         dbExecutor.execute(() -> {
             repository.addExpense(expense);
+            BackendSyncService.syncExpense(this, expense);
             String frequencyMessage = repository.getFrequencyAlert(expense.serviceName);
             runOnUiThread(() -> {
                 if (!frequencyMessage.isEmpty()) {
@@ -181,8 +256,13 @@ public class MainActivity extends AppCompatActivity {
         if (value.isEmpty()) {
             return;
         }
+        Double parsed = parseDoubleSafe(value);
+        if (parsed == null) {
+            showToast("Enter a valid budget amount.");
+            return;
+        }
         dbExecutor.execute(() -> {
-            repository.saveBudget(Double.parseDouble(value));
+            repository.saveBudget(parsed);
             runOnUiThread(this::refreshDashboard);
         });
     }
@@ -193,8 +273,13 @@ public class MainActivity extends AppCompatActivity {
         if (category.isEmpty() || amount.isEmpty()) {
             return;
         }
+        Double parsed = parseDoubleSafe(amount);
+        if (parsed == null) {
+            showToast("Enter a valid category limit.");
+            return;
+        }
         dbExecutor.execute(() -> {
-            repository.saveCategoryLimit(category, Double.parseDouble(amount));
+            repository.saveCategoryLimit(category, parsed);
             runOnUiThread(() -> showToast("Category limit saved."));
         });
     }
@@ -205,8 +290,13 @@ public class MainActivity extends AppCompatActivity {
         if (service.isEmpty() || maxCount.isEmpty()) {
             return;
         }
+        Integer parsed = parseIntSafe(maxCount);
+        if (parsed == null || parsed <= 0) {
+            showToast("Enter valid weekly max count.");
+            return;
+        }
         dbExecutor.execute(() -> {
-            repository.saveFrequencyLimit(service, Integer.parseInt(maxCount));
+            repository.saveFrequencyLimit(service, parsed);
             runOnUiThread(() -> showToast("Frequency limit saved."));
         });
     }
@@ -216,8 +306,13 @@ public class MainActivity extends AppCompatActivity {
         if (target.isEmpty()) {
             return;
         }
+        Double parsed = parseDoubleSafe(target);
+        if (parsed == null) {
+            showToast("Enter a valid savings target.");
+            return;
+        }
         dbExecutor.execute(() -> {
-            repository.saveSavingsGoal(Double.parseDouble(target));
+            repository.saveSavingsGoal(parsed);
             runOnUiThread(this::refreshDashboard);
         });
     }
@@ -228,8 +323,13 @@ public class MainActivity extends AppCompatActivity {
         if (amount.isEmpty() || category.isEmpty()) {
             return;
         }
+        Double parsed = parseDoubleSafe(amount);
+        if (parsed == null) {
+            showToast("Enter a valid amount.");
+            return;
+        }
         dbExecutor.execute(() -> {
-            String result = repository.checkAffordability(Double.parseDouble(amount), category);
+            String result = repository.checkAffordability(parsed, category);
             runOnUiThread(() -> smartResult.setText(result));
         });
     }
@@ -242,13 +342,125 @@ public class MainActivity extends AppCompatActivity {
             for (String line : repository.getCurrentMonthBreakdown()) {
                 builder.append("- ").append(line).append("\n");
             }
-            builder.append(repository.getSavingsStatus());
+            builder.append(repository.getSavingsStatus()).append("\n");
+            ExpenseRepository.BudgetState budgetState = repository.getBudgetState();
+            builder.append(budgetState.message);
+
+            List<String> categoryBreakdown = repository.getCurrentMonthBreakdown();
+            List<ExpenseRepository.MonthlyPoint> trendPoints = repository.getLastSixMonthTotals();
+            List<Expense> recentExpenses = repository.getRecentExpenses();
 
             runOnUiThread(() -> {
                 monthlySummary.setText(builder.toString());
-                adapter.setExpenses(repository.getRecentExpenses());
+                adapter.setExpenses(recentExpenses);
+                renderCategoryPie(categoryBreakdown);
+                renderTrendBar(trendPoints);
+                maybeSendBudgetNotification(budgetState);
             });
         });
+    }
+
+    private void renderCategoryPie(List<String> breakdownLines) {
+        List<PieEntry> entries = new ArrayList<>();
+        for (String line : breakdownLines) {
+            String[] parts = line.split(":");
+            if (parts.length == 2) {
+                Double amount = parseDoubleSafe(parts[1]);
+                if (amount != null && amount > 0) {
+                    entries.add(new PieEntry(amount.floatValue(), parts[0]));
+                }
+            }
+        }
+        if (entries.isEmpty()) {
+            categoryPieChart.clear();
+            categoryPieChart.setNoDataText("No category data this month.");
+            categoryPieChart.invalidate();
+            return;
+        }
+        PieDataSet dataSet = new PieDataSet(entries, "Monthly Category Spend");
+        dataSet.setColors(
+                ContextCompat.getColor(this, R.color.chart_green),
+                ContextCompat.getColor(this, R.color.chart_blue),
+                ContextCompat.getColor(this, R.color.chart_orange),
+                ContextCompat.getColor(this, R.color.chart_pink),
+                ContextCompat.getColor(this, R.color.chart_purple)
+        );
+        dataSet.setValueTextSize(12f);
+        PieData data = new PieData(dataSet);
+        categoryPieChart.setData(data);
+        categoryPieChart.invalidate();
+    }
+
+    private void renderTrendBar(List<ExpenseRepository.MonthlyPoint> points) {
+        List<BarEntry> entries = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        for (int i = 0; i < points.size(); i++) {
+            ExpenseRepository.MonthlyPoint point = points.get(i);
+            entries.add(new BarEntry(i, (float) point.value));
+            labels.add(point.label);
+        }
+        BarDataSet dataSet = new BarDataSet(entries, "Last 6 Months");
+        dataSet.setColor(ContextCompat.getColor(this, R.color.chart_blue));
+        dataSet.setValueTextSize(11f);
+        BarData barData = new BarData(dataSet);
+        barData.setBarWidth(0.75f);
+        trendBarChart.getXAxis().setValueFormatter(new IndexAxisValueFormatter(labels));
+        trendBarChart.setData(barData);
+        trendBarChart.invalidate();
+    }
+
+    private void maybeSendBudgetNotification(ExpenseRepository.BudgetState budgetState) {
+        if (budgetState.exceeded) {
+            NotificationHelper.showBudgetAlert(
+                    this,
+                    "Budget exceeded",
+                    String.format(Locale.US, "Spent %.2f out of %.2f", budgetState.spent, budgetState.budget),
+                    1001
+            );
+        } else if (budgetState.nearLimit) {
+            NotificationHelper.showBudgetAlert(
+                    this,
+                    "Budget near limit",
+                    String.format(Locale.US, "You are at %.2f/%.2f", budgetState.spent, budgetState.budget),
+                    1002
+            );
+        }
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+        }
+    }
+
+    private void requestCorePermissionsIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            corePermissionLauncher.launch(new String[]{
+                    Manifest.permission.CAMERA,
+                    Manifest.permission.READ_MEDIA_IMAGES
+            });
+        } else {
+            corePermissionLauncher.launch(new String[]{
+                    Manifest.permission.CAMERA,
+                    Manifest.permission.READ_EXTERNAL_STORAGE
+            });
+        }
+    }
+
+    private Double parseDoubleSafe(String input) {
+        try {
+            return Double.parseDouble(input.replace(",", ""));
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private Integer parseIntSafe(String input) {
+        try {
+            return Integer.parseInt(input.trim());
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     private void clearExpenseInputs() {
@@ -260,5 +472,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void showToast(String message) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    protected void onDestroy() {
+        dbExecutor.shutdownNow();
+        super.onDestroy();
     }
 }
