@@ -30,6 +30,10 @@ public abstract class AppDatabase extends RoomDatabase {
                                     context.getApplicationContext(),
                                     AppDatabase.class,
                                     "expense_tracker.db")
+                            // Safety fallback to prevent startup crash in case any future
+                            // DAO call accidentally reaches main thread.
+                            .allowMainThreadQueries()
+                            .fallbackToDestructiveMigration()
                             .build();
                 }
             }

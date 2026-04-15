@@ -1,7 +1,8 @@
 package com.expensetracker.app;
 
 import android.Manifest;
-import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -23,8 +24,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.expensetracker.app.data.AppDatabase;
 import com.expensetracker.app.data.ExpenseRepository;
 import com.expensetracker.app.model.Expense;
-import com.expensetracker.app.service.AuthManager;
-import com.expensetracker.app.service.BackendSyncService;
 import com.expensetracker.app.service.NotificationHelper;
 import com.expensetracker.app.service.OcrParser;
 import com.expensetracker.app.ui.ExpenseAdapter;
@@ -78,6 +77,8 @@ public class MainActivity extends AppCompatActivity {
 
     private final ActivityResultLauncher<String> filePickerLauncher =
             registerForActivityResult(new ActivityResultContracts.GetContent(), this::onFilePicked);
+    private final ActivityResultLauncher<Void> cameraBillLauncher =
+            registerForActivityResult(new ActivityResultContracts.TakePicturePreview(), this::onBillCaptured);
     private final ActivityResultLauncher<String> notificationPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
                 if (!granted) {
@@ -93,11 +94,6 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         try {
             super.onCreate(savedInstanceState);
-            if (!AuthManager.isLoggedIn(this)) {
-                startActivity(new Intent(this, LoginActivity.class));
-                finish();
-                return;
-            }
             setContentView(R.layout.activity_main);
 
             repository = new ExpenseRepository(AppDatabase.getInstance(this).expenseDao());
@@ -170,6 +166,7 @@ public class MainActivity extends AppCompatActivity {
     private void setupActions() {
         Button addExpenseButton = findViewById(R.id.buttonAddExpense);
         Button uploadBillButton = findViewById(R.id.buttonUploadBill);
+        Button captureBillButton = findViewById(R.id.buttonCaptureBill);
         Button saveBudgetButton = findViewById(R.id.buttonSaveBudget);
         Button saveCategoryLimitButton = findViewById(R.id.buttonSaveCategoryLimit);
         Button saveFrequencyButton = findViewById(R.id.buttonSaveFrequencyLimit);
@@ -178,6 +175,7 @@ public class MainActivity extends AppCompatActivity {
 
         addExpenseButton.setOnClickListener(v -> saveExpense());
         uploadBillButton.setOnClickListener(v -> filePickerLauncher.launch("*/*"));
+        captureBillButton.setOnClickListener(v -> openCameraForBill());
         saveBudgetButton.setOnClickListener(v -> saveBudget());
         saveCategoryLimitButton.setOnClickListener(v -> saveCategoryLimit());
         saveFrequencyButton.setOnClickListener(v -> saveFrequencyLimit());
@@ -208,7 +206,6 @@ public class MainActivity extends AppCompatActivity {
 
         dbExecutor.execute(() -> {
             repository.addExpense(expense);
-            BackendSyncService.syncExpense(this, expense);
             String frequencyMessage = repository.getFrequencyAlert(expense.serviceName);
             runOnUiThread(() -> {
                 if (!frequencyMessage.isEmpty()) {
@@ -233,6 +230,23 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void openCameraForBill() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            showToast("Camera permission is required.");
+            requestCorePermissionsIfNeeded();
+            return;
+        }
+        cameraBillLauncher.launch(null);
+    }
+
+    private void onBillCaptured(Bitmap bitmap) {
+        if (bitmap == null) {
+            showToast("Camera capture cancelled.");
+            return;
+        }
+        runOcrOnBitmap(bitmap);
+    }
+
     private void runOcrOnImage(Uri imageUri) {
         try {
             InputImage image = InputImage.fromFilePath(this, imageUri);
@@ -249,6 +263,20 @@ public class MainActivity extends AppCompatActivity {
         } catch (IOException e) {
             showToast("Unable to read image for OCR.");
         }
+    }
+
+    private void runOcrOnBitmap(Bitmap bitmap) {
+        InputImage image = InputImage.fromBitmap(bitmap, 0);
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                .process(image)
+                .addOnSuccessListener(result -> {
+                    OcrParser.ParsedExpense parsed = ocrParser.parseText(result.getText());
+                    amountInput.setText(String.valueOf(parsed.amount));
+                    categoryInput.setText(parsed.category, false);
+                    notesInput.setText(parsed.notes);
+                    showToast("Camera OCR completed. Review and save.");
+                })
+                .addOnFailureListener(e -> showToast("Camera OCR failed: " + e.getMessage()));
     }
 
     private void saveBudget() {
