@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:background="#F6F2FF"
+    android:background="@color/nav_bg"
     android:padding="10dp"
     android:layout_marginBottom="8dp">
 
@@ -11,10 +11,12 @@
         android:id="@+id/expenseTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:textColor="@color/text_primary"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/expenseSubtitle"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
+        android:layout_height="wrap_content"
+        android:textColor="@color/text_secondary" />
 </LinearLayout>

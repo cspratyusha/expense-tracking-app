@@ -14,7 +14,7 @@ import com.expensetracker.app.model.SavingsGoal;
 
 @Database(
         entities = {Expense.class, BudgetConfig.class, CategoryLimit.class, FrequencyLimit.class, SavingsGoal.class},
-        version = 1,
+        version = 2,
         exportSchema = false
 )
 public abstract class AppDatabase extends RoomDatabase {

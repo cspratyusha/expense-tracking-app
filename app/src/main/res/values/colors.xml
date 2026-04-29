@@ -1,15 +1,22 @@
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
+    <color name="purple_200">#FFF9B8D6</color>
+    <color name="purple_500">#FFEE71A8</color>
+    <color name="purple_700">#FFC34782</color>
+    <color name="teal_200">#FFFFC6DE</color>
+    <color name="teal_700">#FFE16DA0</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="screen_bg">#FF1D1256</color>
-    <color name="chart_green">#FF2ECC71</color>
-    <color name="chart_blue">#FF3498DB</color>
-    <color name="chart_orange">#FFF39C12</color>
-    <color name="chart_pink">#FFE91E63</color>
-    <color name="chart_purple">#FF9B59B6</color>
+    <color name="screen_bg">#FFFFF7FB</color>
+    <color name="text_primary">#FF4A2140</color>
+    <color name="text_secondary">#FF7A5670</color>
+    <color name="brand_primary">#FFEE71A8</color>
+    <color name="brand_dark">#FFC34782</color>
+    <color name="nav_bg">#FFFFECF4</color>
+    <color name="card_bg">#FFFFFFFF</color>
+    <color name="card_stroke">#FFF4D1E2</color>
+    <color name="chart_green">#FF5DC9A6</color>
+    <color name="chart_blue">#FF7E95FF</color>
+    <color name="chart_orange">#FFFFAE66</color>
+    <color name="chart_pink">#FFEE71A8</color>
+    <color name="chart_purple">#FFC59BFF</color>
 </resources>

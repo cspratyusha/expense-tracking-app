@@ -31,8 +31,11 @@ public interface ExpenseDao {
     @Query("SELECT category || ':' || IFNULL(SUM(amount), 0) FROM expenses WHERE dateIso LIKE :monthPrefix || '%' GROUP BY category")
     List<String> getCategoryBreakdown(String monthPrefix);
 
-    @Query("SELECT COUNT(*) FROM expenses WHERE LOWER(serviceName) = LOWER(:serviceName) AND dateIso BETWEEN :weekStart AND :weekEnd")
-    int countServiceInWeek(String serviceName, String weekStart, String weekEnd);
+    @Query("SELECT SUBSTR(dateIso, 9, 2) || ':' || IFNULL(SUM(amount), 0) FROM expenses WHERE dateIso LIKE :monthPrefix || '%' GROUP BY SUBSTR(dateIso, 9, 2) ORDER BY SUBSTR(dateIso, 9, 2)")
+    List<String> getDailyTotals(String monthPrefix);
+
+    @Query("SELECT COUNT(*) FROM expenses WHERE LOWER(category) = LOWER(:category) AND LOWER(serviceName) = LOWER(:platform) AND dateIso BETWEEN :weekStart AND :weekEnd")
+    int countServiceInWeek(String category, String platform, String weekStart, String weekEnd);
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     void upsertBudget(BudgetConfig config);
@@ -58,8 +61,8 @@ public interface ExpenseDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     void insertFrequencyLimit(FrequencyLimit frequencyLimit);
 
-    @Query("SELECT * FROM frequency_limits WHERE LOWER(serviceName) = LOWER(:serviceName) LIMIT 1")
-    FrequencyLimit getFrequencyLimit(String serviceName);
+    @Query("SELECT * FROM frequency_limits WHERE LOWER(category) = LOWER(:category) AND LOWER(platform) = LOWER(:platform) LIMIT 1")
+    FrequencyLimit getFrequencyLimit(String category, String platform);
 
     @Query("SELECT * FROM frequency_limits")
     List<FrequencyLimit> getAllFrequencyLimits();

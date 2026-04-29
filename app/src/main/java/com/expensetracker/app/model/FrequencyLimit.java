@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey;
 public class FrequencyLimit {
     @PrimaryKey(autoGenerate = true)
     public long id;
-    public String serviceName;
+    public String category;
+    public String platform;
     public int maxWeeklyCount;
 }
